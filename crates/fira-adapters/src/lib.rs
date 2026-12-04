@@ -15,5 +15,10 @@ pub mod cli;
 /// the RUNTIME `WorkspaceSink`) and the `std::env` default-base resolver.
 pub mod persistence;
 
+/// Adapter side of finding admission, Part A (finding-synthesis-slice): the
+/// read-only anchor check through the confined `RepositoryReader`. Private: it
+/// adds no public API.
+mod admission;
+
 /// Kiro adapter wiring (second MVP adapter). Implemented in Task 13.
 pub mod kiro {}

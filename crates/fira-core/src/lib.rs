@@ -115,6 +115,13 @@ pub mod failure_classification;
 /// No clock, FS, process or network access; the clock is read by the adapter.
 pub mod provenance;
 
+/// Finding admission, Part A (finding-synthesis-slice): pure CORE types and
+/// lexical anchor parsing that decide whether a synthetic finding candidate
+/// meets the minimum epistemic conditions for a future `Finding`. It builds no
+/// `Finding`, assigns no confidence or severity, and performs no FS/process
+/// I/O (the adapter supplies the only I/O fact, an anchor file's line count).
+pub mod finding_admission;
+
 #[cfg(test)]
 mod contract_version_test {
     use super::CONTRACT_VERSION;
