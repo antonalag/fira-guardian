@@ -83,6 +83,27 @@ pub fn render_markdown(report: &AuditReport) -> String {
                 severity_label(&f.severity),
                 f.title
             ));
+            // Recorded fields only (R-27): nothing is recomputed.
+            let gates = if f.gates_affected.is_empty() {
+                "none".to_string()
+            } else {
+                f.gates_affected
+                    .iter()
+                    .map(gate_name_label)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            md.push_str(&format!(
+                "  - maturity: {}; confidence: {}; release impact: {}; gates affected: {}",
+                maturity_label(&f.maturity),
+                confidence_label(&f.confidence),
+                release_impact_label(&f.release_impact),
+                gates
+            ));
+            if let Some(scenario) = &f.failure_scenario {
+                md.push_str(&format!("; failure scenario anchor: {}", scenario.anchor));
+            }
+            md.push('\n');
         }
         md.push('\n');
     }
@@ -108,6 +129,14 @@ pub fn render_markdown(report: &AuditReport) -> String {
         md.push_str("\n### Known limitations\n\n");
         for lim in &report.coverage.known_limitations {
             md.push_str(&format!("- {lim}\n"));
+        }
+    }
+    // Hypotheses are not findings (R-17, D-13): shown only when present, each
+    // entry verbatim, in recorded order, duplicates kept, nothing escaped (L-7).
+    if !report.coverage.unanchored_hypotheses.is_empty() {
+        md.push_str("\n### Unanchored hypotheses (not findings)\n\n");
+        for entry in &report.coverage.unanchored_hypotheses {
+            md.push_str(&format!("- {entry}\n"));
         }
     }
 
@@ -137,6 +166,9 @@ wire_label!(gate_name_label, fira_core::model::GateName);
 wire_label!(requirement_level_label, fira_core::model::RequirementLevel);
 wire_label!(gate_state_label, fira_core::model::GateState);
 wire_label!(severity_label, fira_core::model::Severity);
+wire_label!(maturity_label, fira_core::model::Maturity);
+wire_label!(confidence_label, fira_core::model::Confidence);
+wire_label!(release_impact_label, fira_core::model::ReleaseImpact);
 wire_label!(
     assessment_label,
     fira_core::model::TechnicalAssessmentResult

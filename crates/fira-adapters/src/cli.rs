@@ -42,6 +42,9 @@ use fira_runtime::{
     OutputSink, ProjectCommandExecutor,
 };
 
+use fira_core::finding_admission::FindingCandidate;
+
+use crate::admission::synthesize_hypotheses;
 use crate::persistence::{resolve_default_base, AdapterAuditContextProvider};
 
 /// Output format for the rendered report.
@@ -155,6 +158,11 @@ pub enum AdapterError {
         report_location: String,
         violations: Vec<Violation>,
     },
+    /// Finding admission found one or more problematic candidates (a rejected
+    /// candidate, or an admissible one with no publication route in Part A).
+    /// Raised before the report is assembled or anything is persisted. Carries
+    /// exactly the message of `finding_admission::problems_message` (R-34).
+    Admission(String),
 }
 
 impl core::fmt::Display for AdapterError {
@@ -189,6 +197,8 @@ impl core::fmt::Display for AdapterError {
                 }
                 Ok(())
             }
+            // Verbatim: no prefix, so the R-34 header stays the first line.
+            AdapterError::Admission(msg) => write!(f, "{msg}"),
         }
     }
 }
@@ -301,6 +311,16 @@ pub fn run_audit(args: AuditArgs) -> Result<AuditOutput, AdapterError> {
         }
     }
 
+    // Finding admission, Part A (finding-synthesis-slice). There is no candidate
+    // producer (D-1), so the list is empty and this yields no hypothesis. It runs
+    // after `run_mechanisms` (anchors describe the post-execution tree, R-22) and
+    // before the report is assembled or anything is written: an admission
+    // problem aborts here with `AdapterError::Admission`, persisting nothing
+    // (R-9, R-26). It returns only hypothesis entries or the error, so it cannot
+    // touch findings, gates, assessment or the hash (R-25).
+    let candidates: Vec<FindingCandidate> = Vec::new();
+    let hypotheses = synthesize_hypotheses(&reader, candidates)?;
+
     let findings = Vec::new();
 
     // Single CORE entry point: the same gates, findings and (empty) expectation
@@ -336,7 +356,9 @@ pub fn run_audit(args: AuditArgs) -> Result<AuditOutput, AdapterError> {
             assessment.rationale
         ));
     }
-    let coverage = build_coverage(&gates, executed, coverage_limitations, blocked_areas);
+    let mut coverage = build_coverage(&gates, executed, coverage_limitations, blocked_areas);
+    // The only report field finding admission sets (R-24, D-13).
+    coverage.unanchored_hypotheses = hypotheses;
 
     // The report-assembly instant (R1.1): the only clock read for provenance,
     // in the ADAPTER (CORE only formats). A clock failure aborts the run before
